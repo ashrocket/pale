@@ -79,5 +79,93 @@
         <div class="ink-spark spark-three"></div>
       </section>
     </main>
+  <script>
+    // ─── Haptic engine ─────────────────────────────────────────────────────────
+    const Haptic = {
+      _v: (p) => { try { navigator.vibrate?.(p); } catch (_) {} },
+      soft: function() { this._v(5); },
+    };
+
+    // ─── Motion / tilt engine ───────────────────────────────────────────────────
+    const Motion = (() => {
+      const cbs = [];
+      let _g = 0, _b = 0, _active = false, _baseB = null;
+      const handle = (e) => {
+        _g = e.gamma || 0;
+        _b = e.beta || 0;
+        if (_baseB === null) _baseB = _b;
+        cbs.forEach(f => f(_g, _b - _baseB));
+      };
+      const start = async () => {
+        if (typeof DeviceOrientationEvent?.requestPermission === 'function') {
+          if (await DeviceOrientationEvent.requestPermission() !== 'granted') return false;
+        }
+        window.addEventListener('deviceorientation', handle, { passive: true });
+        _active = true;
+        return true;
+      };
+      return {
+        onTilt: (fn) => cbs.push(fn),
+        start,
+        get active() { return _active; },
+        needsPermission: () => typeof DeviceOrientationEvent?.requestPermission === 'function',
+        isMobile: () => 'ontouchstart' in window,
+      };
+    })();
+
+    // ─── Parallax layers ────────────────────────────────────────────────────────
+    const _layers = {
+      moving:     document.querySelector('.moving-assemblage'),
+      foreground: document.querySelector('.foreground-keeper'),
+      borders:    document.querySelector('.border-sequence'),
+      wingL:      document.querySelector('.wing-left'),
+      wingR:      document.querySelector('.wing-right'),
+    };
+
+    Motion.onTilt((gamma, dBeta) => {
+      // gamma: left/right tilt (−90 to 90), dBeta: forward/back from baseline
+      // .moving-assemblage and .foreground-keeper use CSS `translate` property
+      // (independent of `transform`) via --tilt-x/--tilt-y custom properties.
+      // .border-sequence uses --tilt-bx/--tilt-by (same approach, different vars).
+      // .wing-* use --tilt-rotate folded into their existing transform via calc().
+      const gx = gamma * 0.28;     // ~10px at comfortable 35° tilt
+      const gy = dBeta * 0.18;
+      if (_layers.moving) {
+        _layers.moving.style.setProperty('--tilt-x', gx + 'px');
+        _layers.moving.style.setProperty('--tilt-y', gy + 'px');
+      }
+      if (_layers.foreground) {
+        _layers.foreground.style.setProperty('--tilt-x', (gx * 0.5) + 'px');
+        _layers.foreground.style.setProperty('--tilt-y', (gy * 0.5) + 'px');
+      }
+      if (_layers.borders) {
+        _layers.borders.style.setProperty('--tilt-bx', (gx * 0.15) + 'px');
+        _layers.borders.style.setProperty('--tilt-by', (gy * 0.15) + 'px');
+      }
+      if (_layers.wingL) {
+        _layers.wingL.style.setProperty('--tilt-rotate', (-gamma * 0.12) + 'deg');
+      }
+      if (_layers.wingR) {
+        _layers.wingR.style.setProperty('--tilt-rotate', (gamma * 0.12) + 'deg');
+      }
+    });
+
+    // Tap anywhere = soft haptic
+    document.addEventListener('touchend', () => Haptic.soft(), { passive: true });
+
+    // ─── Motion permission (iOS) ─────────────────────────────────────────────────
+    if (Motion.isMobile()) {
+      if (Motion.needsPermission()) {
+        const btn = document.createElement('button');
+        btn.textContent = '↺ tilt';
+        btn.setAttribute('aria-label', 'Enable tilt controls');
+        btn.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;background:rgba(13,11,13,0.85);color:rgba(185,145,55,0.9);border:1px solid rgba(185,145,55,0.3);border-radius:20px;padding:7px 14px;font-size:11px;font-family:Georgia,serif;letter-spacing:.05em;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);';
+        document.body.appendChild(btn);
+        btn.addEventListener('click', async () => { if (await Motion.start()) btn.remove(); });
+      } else {
+        Motion.start();
+      }
+    }
+  </script>
   </body>
 </html>

@@ -74,11 +74,13 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  translate: var(--tilt-x, 0px) var(--tilt-y, 0px);
 }
 
 .moving-assemblage {
   z-index: 2;
   opacity: 0;
+  will-change: translate, transform, opacity;
   clip-path: polygon(
     24% 28%,
     31% 36%,
@@ -149,6 +151,7 @@ body {
   inset: 0;
   z-index: 11;
   pointer-events: none;
+  translate: var(--tilt-bx, 0px) var(--tilt-by, 0px);
 }
 
 .border-sequence i {
@@ -206,12 +209,12 @@ body {
 
 .wing-left {
   left: 26.5%;
-  transform: rotate(-8deg);
+  transform: rotate(calc(-8deg + var(--tilt-rotate, 0deg)));
 }
 
 .wing-right {
   left: 36.5%;
-  transform: scaleX(-0.78) rotate(-3deg);
+  transform: scaleX(-0.78) rotate(calc(-3deg + var(--tilt-rotate, 0deg)));
 }
 
 .finger-scene {
